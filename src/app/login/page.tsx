@@ -56,7 +56,7 @@ export default function OtpLoginPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!state || state.registered) return;
+    if (!state) return;
     void QRCode.toDataURL(otpAuthUri(state.secret), { width: 200, margin: 1 }).then(setQr);
   }, [state]);
 
@@ -125,9 +125,9 @@ export default function OtpLoginPage() {
               OTP 앱의 6자리 코드로 로그인해야 파일을 확인하고 전자서명할 수 있습니다.
             </p>
 
-            {state && !state.registered && (
+            {state && (
               <div className="panel">
-                <h2>1. OTP 앱에 등록하기 (처음 한 번)</h2>
+                <h2>{state.registered ? "OTP 앱 등록 QR 코드" : "1. OTP 앱에 등록하기 (처음 한 번)"}</h2>
                 <p className="panel-sub">
                   Google Authenticator 같은 OTP 앱에서 QR 코드를 찍거나, 아래 설정 키를 직접 입력하세요.
                 </p>

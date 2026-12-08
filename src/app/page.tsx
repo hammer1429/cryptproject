@@ -16,11 +16,11 @@ export default function Home() {
               <h1>
                 OTP 인증 시스템이 결합된
                 <br />
-                일회용 암호화 파일 공유 서비스
+                일회용 파일 공유 서비스
               </h1>
               <p className="lead">
-                파일은 보내는 사람의 브라우저에서 암호화되어 올라갑니다. 받는 사람은 링크를 열고 OTP 코드를
-                입력해야 파일을 받을 수 있고, 지정한 횟수만큼 다운로드하면 파일이 지워집니다.
+                OTP 앱의 6자리 코드로 로그인해야 파일에 접근할 수 있습니다. 올리는 파일에는 전자서명이 붙어,
+                받기 전에 파일이 바뀌지 않았는지 검증하고, 지정한 횟수만큼 다운로드하면 파일이 지워집니다.
               </p>
               <div className="hero-actions">
                 <Link href="/send/new" className="btn btn-bright">
@@ -46,13 +46,13 @@ export default function Home() {
                   <span className="ticket-dot" />
                 </div>
                 <ol className="ticket-stages">
-                  <li className="s1">업로드</li>
-                  <li className="s2">OTP 인증</li>
+                  <li className="s1">OTP 인증</li>
+                  <li className="s2">서명 검증</li>
                   <li className="s3">삭제</li>
                 </ol>
               </div>
               <p className="sr-only">
-                파일이 업로드되고, OTP 인증을 거쳐 지정한 횟수만큼 전송된 뒤 서버에서 삭제되는 과정을 보여 주는 장면입니다.
+                OTP로 인증하고, 전자서명을 검증해 지정한 횟수만큼 내려받은 뒤 파일이 삭제되는 과정을 보여 주는 장면입니다.
               </p>
             </div>
           </div>
@@ -60,28 +60,34 @@ export default function Home() {
 
         <section className="section" id="flow">
           <div className="wrap">
-            <h2>이렇게 전달됩니다</h2>
-            <p className="section-sub">서버는 암호문만 잠시 보관하고, 지정된 다운로드 횟수를 채우면 지웁니다.</p>
+            <h2>이렇게 동작합니다</h2>
+            <p className="section-sub">
+              모든 과정은 브라우저 안에서 처리되고, 파일은 브라우저 저장소(IndexedDB)에 보관됩니다.
+            </p>
             <ol className="flow">
               <li>
                 <span className="flow-n">1단계</span>
-                <h3>보내는 사람이 올립니다</h3>
+                <h3>OTP로 로그인합니다</h3>
                 <p>
-                  브라우저가 파일을 암호화한 뒤 암호문만 서버로 보냅니다. 복호화 키는 서버로 가지 않고, 링크의 #
-                  뒤에만 담깁니다.
+                  처음 한 번 QR 코드를 OTP 앱에 등록하고, 앱에 뜨는 6자리 코드(TOTP, 30초마다 바뀜)로 로그인합니다.
+                  5회 틀리면 5분 잠기고, 한 번 쓴 코드는 다시 쓸 수 없으며, 로그인은 10분 동안 유지됩니다.
                 </p>
               </li>
               <li>
                 <span className="flow-n">2단계</span>
-                <h3>받는 사람이 인증합니다</h3>
+                <h3>서명해서 올립니다</h3>
                 <p>
-                  링크를 열고 OTP를 요청하면 6자리 코드가 만들어집니다. 3분 안에 코드를 입력해야 파일이 내려옵니다.
+                  파일을 고르고 서명란에 서명하면, 파일의 SHA-256 해시와 서명 이미지를 ECDSA(P-256)로 전자서명해
+                  함께 저장합니다. 보관 시간과 최대 다운로드 횟수도 이때 정합니다.
                 </p>
               </li>
               <li className="burn">
                 <span className="flow-n">3단계</span>
-                <h3>횟수를 채우면 사라집니다</h3>
-                <p>받는 사람의 브라우저에서 복호화하고, 설정한 횟수만큼 다운로드하면 파일이 삭제됩니다.</p>
+                <h3>검증해야 받고, 횟수를 채우면 사라집니다</h3>
+                <p>
+                  해시를 다시 계산하고 전자서명을 검증해 둘 다 맞아야 다운로드할 수 있습니다. 설정한 횟수를 다
+                  쓰거나 보관 시간이 지나면 파일이 삭제되고, 다운로드 기록은 관리자 페이지에 남습니다.
+                </p>
               </li>
             </ol>
           </div>

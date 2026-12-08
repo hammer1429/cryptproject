@@ -1066,7 +1066,8 @@ a {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--white);
-  cursor: crosshair;
+  /* 서명할 때 잘 보이도록 검정 십자 포인터 (흰 테두리 포함) */
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M12 2v8M12 14v8M2 12h8M14 12h8' stroke='white' stroke-width='4'/><path d='M12 2v8M12 14v8M2 12h8M14 12h8' stroke='black' stroke-width='2'/><circle cx='12' cy='12' r='2' fill='black'/></svg>") 12 12, crosshair;
   touch-action: none;
 }
 

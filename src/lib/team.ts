@@ -25,13 +25,7 @@ export const TEAM: Member[] = [
     name: "김명준",
     position: "팀장",
     idea: "일회용 암호화 파일 공유 서비스",
-    duties: [
-      ...dutiesOf("김명준"),
-      {
-        title: "서버 저장소",
-        detail: "암호문을 임시로 저장하고, 만료 처리와 한 번 전송 후 삭제까지 파일의 생명주기를 관리합니다.",
-      },
-    ],
+    duties: dutiesOf("김명준"),
   },
   {
     name: "김용현",

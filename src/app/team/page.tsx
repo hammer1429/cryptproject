@@ -21,8 +21,8 @@ export default function TeamPage() {
           <div className="wrap">
             <h2>팀원과 역할</h2>
             <p className="section-sub">
-              {TEAM_NAME}은 세 사람이 각자 낸 아이디어를 하나로 합쳐 이 서비스를 만들고 있습니다. 대칭키, 공개키,
-              전자서명, OTP의 동작 원리를 함께 공부하고 직접 구현하는 것이 목표입니다.
+              {TEAM_NAME}은 세 사람이 각자 낸 아이디어를 하나로 합쳐 이 서비스를 만들었습니다. 해시, HMAC, 전자서명,
+              OTP의 동작 원리를 함께 공부하고, 각자 맡은 기능을 직접 구현했습니다.
             </p>
             <ul className="team">
               {TEAM.map((m) => (
@@ -52,7 +52,7 @@ export default function TeamPage() {
           <div className="wrap">
             <h2>개발 현황</h2>
             <p className="section-sub">
-              현재는 화면만 있고 모든 기능이 비어 있습니다. 각자 맡은 파일의 TODO를 채우면 됩니다.
+              세 가지 핵심 기능을 모두 구현했습니다.
             </p>
             <div className="table-scroll">
               <table className="roles">
@@ -77,14 +77,6 @@ export default function TeamPage() {
                       <td className="path">{m.file}</td>
                     </tr>
                   ))}
-                  <tr>
-                    <td>서버 저장소</td>
-                    <td>
-                      <span className="chip chip-todo">미구현</span>
-                    </td>
-                    <td>김명준</td>
-                    <td className="path">src/lib/server/store.ts</td>
-                  </tr>
                 </tbody>
               </table>
             </div>
