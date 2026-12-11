@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "mongoose": "^9.13.4",
     "next": "^16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

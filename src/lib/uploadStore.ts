@@ -1,3 +1,9 @@
+/**
+ * 파일 저장소 (MongoDB 연동 버전)
+ * 예전에는 브라우저 IndexedDB에 저장했지만, 이제는 /api 를 거쳐 MongoDB에 저장한다.
+ * 함수 이름과 반환 형태는 예전과 같아서 화면 코드는 고치지 않아도 된다.
+ */
+
 export interface UploadedFileRecord {
   id: string;
   name: string;
@@ -24,156 +30,52 @@ export interface DownloadLogRecord {
   downloadsRemaining: number;
 }
 
-const DATABASE_NAME = "cryptoproject-files";
-const DATABASE_VERSION = 2;
-const STORE_NAME = "uploads";
-const DOWNLOAD_LOG_STORE_NAME = "download_logs";
-
 export type DownloadResult =
   | { allowed: true; downloadsRemaining: number }
   | { allowed: false; reason: "not-found" | "expired" | "limit-reached" };
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains(STORE_NAME)) {
-        database.createObjectStore(STORE_NAME, { keyPath: "id" });
-      }
-      if (!database.objectStoreNames.contains(DOWNLOAD_LOG_STORE_NAME)) {
-        const logStore = database.createObjectStore(DOWNLOAD_LOG_STORE_NAME, { keyPath: "id" });
-        logStore.createIndex("downloadedAt", "downloadedAt", { unique: false });
-        logStore.createIndex("fileId", "fileId", { unique: false });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+type FileMeta = Omit<UploadedFileRecord, "file">;
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { cache: "no-store", ...init });
+  if (!res.ok) throw new Error(`요청 실패: ${res.status}`);
+  return (await res.json()) as T;
 }
 
 export async function saveUploadedFile(record: UploadedFileRecord): Promise<void> {
-  const database = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).put(record);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  database.close();
+  const { file, ...meta } = record;
+  const form = new FormData();
+  form.append("file", new File([file], record.name));
+  form.append("meta", JSON.stringify(meta));
+  await api("/api/files", { method: "POST", body: form });
 }
 
+/** 목록에는 파일 내용이 필요 없어서 빈 Blob 을 넣는다. */
 export async function listUploadedFiles(): Promise<UploadedFileRecord[]> {
-  const database = await openDatabase();
-  const records = await new Promise<UploadedFileRecord[]>((resolve, reject) => {
-    const request = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
-    request.onsuccess = () => resolve(request.result as UploadedFileRecord[]);
-    request.onerror = () => reject(request.error);
-  });
-  database.close();
-  return records.sort((a, b) => b.uploadedAt - a.uploadedAt);
+  const metas = await api<FileMeta[]>("/api/files");
+  return metas.map((m) => ({ ...m, file: new Blob() }));
 }
 
+/** 전자서명 검증·다운로드 화면용: 정보와 파일 내용을 함께 가져온다. */
 export async function getUploadedFile(id: string): Promise<UploadedFileRecord | undefined> {
-  const database = await openDatabase();
-  const record = await new Promise<UploadedFileRecord | undefined>((resolve, reject) => {
-    const request = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(id);
-    request.onsuccess = () => resolve(request.result as UploadedFileRecord | undefined);
-    request.onerror = () => reject(request.error);
-  });
-  database.close();
-  return record;
+  const metaRes = await fetch(`/api/files/${encodeURIComponent(id)}`, { cache: "no-store" });
+  if (metaRes.status === 404) return undefined;
+  if (!metaRes.ok) throw new Error(`요청 실패: ${metaRes.status}`);
+  const meta = (await metaRes.json()) as FileMeta;
+  const contentRes = await fetch(`/api/files/${encodeURIComponent(id)}/content`, { cache: "no-store" });
+  if (contentRes.status === 404) return undefined;
+  if (!contentRes.ok) throw new Error(`요청 실패: ${contentRes.status}`);
+  return { ...meta, file: await contentRes.blob() };
 }
 
 export async function consumeDownload(id: string): Promise<DownloadResult> {
-  const database = await openDatabase();
-  try {
-    return await new Promise<DownloadResult>((resolve, reject) => {
-      const transaction = database.transaction([STORE_NAME, DOWNLOAD_LOG_STORE_NAME], "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-      const logStore = transaction.objectStore(DOWNLOAD_LOG_STORE_NAME);
-      let downloadResult: DownloadResult = { allowed: false, reason: "not-found" };
-      const request = store.get(id);
-
-      request.onsuccess = () => {
-        const record = request.result as UploadedFileRecord | undefined;
-        if (!record) return;
-        if (record.expiresAt <= Date.now()) {
-          downloadResult = { allowed: false, reason: "expired" };
-          return;
-        }
-
-        const storedLimit = record.maxDownloads;
-        const maxDownloads =
-          storedLimit !== undefined && Number.isSafeInteger(storedLimit) && storedLimit > 0 ? storedLimit : 1;
-        const storedCount = record.downloadCount;
-        const downloadCount =
-          storedCount !== undefined && Number.isSafeInteger(storedCount) && storedCount >= 0 ? storedCount : 0;
-
-        if (downloadCount >= maxDownloads) {
-          downloadResult = { allowed: false, reason: "limit-reached" };
-          return;
-        }
-
-        const nextDownloadCount = downloadCount + 1;
-        const downloadsRemaining = maxDownloads - nextDownloadCount;
-        downloadResult = {
-          allowed: true,
-          downloadsRemaining,
-        };
-
-        const logRecord: DownloadLogRecord = {
-          id: crypto.randomUUID(),
-          fileId: record.id,
-          fileName: record.name,
-          fileSize: record.size,
-          downloadedAt: Date.now(),
-          downloadNumber: nextDownloadCount,
-          maxDownloads,
-          downloadsRemaining,
-        };
-        logStore.add(logRecord);
-
-        if (nextDownloadCount >= maxDownloads) {
-          store.delete(id);
-        } else {
-          store.put({ ...record, maxDownloads, downloadCount: nextDownloadCount });
-        }
-      };
-
-      transaction.oncomplete = () => resolve(downloadResult);
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
-  } finally {
-    database.close();
-  }
+  return api<DownloadResult>(`/api/files/${encodeURIComponent(id)}/download`, { method: "POST" });
 }
 
 export async function listDownloadLogs(): Promise<DownloadLogRecord[]> {
-  const database = await openDatabase();
-  try {
-    const logs = await new Promise<DownloadLogRecord[]>((resolve, reject) => {
-      const request = database
-        .transaction(DOWNLOAD_LOG_STORE_NAME, "readonly")
-        .objectStore(DOWNLOAD_LOG_STORE_NAME)
-        .getAll();
-      request.onsuccess = () => resolve(request.result as DownloadLogRecord[]);
-      request.onerror = () => reject(request.error);
-    });
-    return logs.sort((a, b) => b.downloadedAt - a.downloadedAt);
-  } finally {
-    database.close();
-  }
+  return api<DownloadLogRecord[]>("/api/logs");
 }
 
 export async function deleteUploadedFile(id: string): Promise<void> {
-  const database = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).delete(id);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  database.close();
+  await api(`/api/files/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

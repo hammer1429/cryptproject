@@ -34,7 +34,7 @@ export interface SenderFileStatus {
   attemptsLeft: number;
 }
 
-export const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20MB
+export const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4MB (Vercel 요청 크기 제한 때문)
 export const OTP_TTL_MS = 3 * 60 * 1000; // OTP 유효 시간 3분
 export const MAX_OTP_ATTEMPTS = 5; // 이 횟수만큼 틀리면 파일을 삭제
 
